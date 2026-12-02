@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Stundenplan erstellen, offline speichern und per Link teilen – ohne Anmeldung.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#F4F7F3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111714" media="(prefers-color-scheme: dark)">
+  <title>Stundenplan</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="plan-wahl">
+      <label for="plan-select" class="sr">Stundenplan</label>
+      <select id="plan-select"></select>
+      <button type="button" id="plan-neu" class="ghost" title="Neuer Stundenplan" aria-label="Neuer Stundenplan">+</button>
+    </div>
+    <div class="aktionen">
+      <button type="button" id="btn-teilen">Teilen</button>
+      <button type="button" id="btn-einstellungen" class="ghost" aria-label="Einstellungen" title="Einstellungen">⚙︎</button>
+    </div>
+  </header>
+
+  <section class="faecher" aria-label="Fächer">
+    <div class="faecher-kopf">
+      <span id="faecher-hinweis">Fach antippen, dann Stunde antippen – oder ziehen.</span>
+      <button type="button" id="fach-neu" class="ghost small">+ Fach</button>
+    </div>
+    <div id="chips" class="chips"></div>
+  </section>
+
+  <main>
+    <div id="raster" class="raster" role="grid" aria-label="Wochenplan"></div>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button type="button" id="toast-undo" hidden>Rückgängig</button>
+  </div>
+
+  <!-- Fach anlegen/bearbeiten -->
+  <dialog id="dlg-fach">
+    <form method="dialog">
+      <h2 id="fach-titel">Neues Fach</h2>
+      <label>Name <input id="fach-name" type="text" maxlength="40" required autocomplete="off" placeholder="z. B. Mathematik"></label>
+      <div class="zwei">
+        <label>Kürzel <input id="fach-kurz" type="text" maxlength="6" autocomplete="off" placeholder="M"></label>
+        <label>Raum (optional) <input id="fach-raum" type="text" maxlength="12" autocomplete="off" placeholder="204"></label>
+      </div>
+      <fieldset class="farben" id="fach-farben"><legend>Farbe</legend></fieldset>
+      <div class="dlg-knoepfe">
+        <button type="button" id="fach-loeschen" class="danger">Löschen</button>
+        <span class="grow"></span>
+        <button value="abbrechen" formnovalidate>Abbrechen</button>
+        <button value="ok" class="primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Typische Fächer -->
+  <dialog id="dlg-typisch">
+    <form method="dialog">
+      <h2>Typische Fächer</h2>
+      <p class="hint">Auswählen, was dein Kind hat. Name, Farbe und Raum lassen sich danach ändern.</p>
+      <div id="typisch-liste" class="typisch"></div>
+      <div class="dlg-knoepfe">
+        <span class="grow"></span>
+        <button value="abbrechen" formnovalidate>Abbrechen</button>
+        <button value="ok" class="primary">Hinzufügen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Stunde -->
+  <dialog id="dlg-stunde">
+    <form method="dialog">
+      <h2 id="stunde-titel">Stunde</h2>
+      <p id="stunde-fach" class="stunde-fach"></p>
+      <label>Raum für diese Stunde <input id="stunde-raum" type="text" maxlength="12" autocomplete="off"></label>
+      <div class="dlg-knoepfe">
+        <button type="button" id="stunde-leeren" class="danger">Leeren</button>
+        <span class="grow"></span>
+        <button value="abbrechen" formnovalidate>Abbrechen</button>
+        <button value="ok" class="primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Einstellungen des Plans -->
+  <dialog id="dlg-einst">
+    <form method="dialog">
+      <h2>Stundenplan</h2>
+      <div class="zwei">
+        <label>Name <input id="einst-name" type="text" maxlength="40" required placeholder="z. B. Fynn"></label>
+        <label>Klasse <input id="einst-klasse" type="text" maxlength="10" placeholder="6b"></label>
+      </div>
+      <fieldset class="farben" id="einst-farben"><legend>Farbe</legend></fieldset>
+      <fieldset>
+        <legend>Stundenzeiten</legend>
+        <div id="einst-stunden" class="stunden-liste"></div>
+        <div class="reihe">
+          <button type="button" id="einst-stunde-plus" class="small">+ Stunde</button>
+          <button type="button" id="einst-standard" class="small ghost">Übliche Zeiten</button>
+        </div>
+      </fieldset>
+      <div class="dlg-knoepfe">
+        <button type="button" id="einst-loeschen" class="danger">Plan löschen</button>
+        <span class="grow"></span>
+        <button value="abbrechen" formnovalidate>Abbrechen</button>
+        <button value="ok" class="primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Teilen / Import / Export -->
+  <dialog id="dlg-teilen">
+    <form method="dialog">
+      <h2>Teilen</h2>
+      <p class="hint">Der Plan steckt komplett im Link – er wird nirgends gespeichert. Wer ihn öffnet, bekommt eine eigene Kopie.</p>
+      <div class="reihe">
+        <button type="button" id="teilen-link" class="primary">Link teilen</button>
+        <button type="button" id="teilen-datei">Als Datei speichern</button>
+      </div>
+      <h3>Importieren</h3>
+      <label>Link einfügen <input id="import-link" type="url" placeholder="https://…#p=…" autocomplete="off"></label>
+      <div class="reihe">
+        <button type="button" id="import-link-ok">Link übernehmen</button>
+        <label class="datei-knopf">Datei wählen <input id="import-datei" type="file" accept="application/json,.json"></label>
+      </div>
+      <p id="import-fehler" class="fehler" hidden></p>
+      <div class="dlg-knoepfe">
+        <span class="grow"></span>
+        <button value="abbrechen">Schließen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Import bestätigen -->
+  <dialog id="dlg-import">
+    <form method="dialog">
+      <h2>Stundenplan übernehmen?</h2>
+      <p id="import-info"></p>
+      <div class="dlg-knoepfe">
+        <button value="abbrechen">Abbrechen</button>
+        <span class="grow"></span>
+        <button value="ersetzen" id="import-ersetzen" hidden>Vorhandenen ersetzen</button>
+        <button value="neu" class="primary">Hinzufügen</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

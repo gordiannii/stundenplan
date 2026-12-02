@@ -1,0 +1,9 @@
+{
+  "name": "stundenplan",
+  "private": true,
+  "type": "module",
+  "description": "Nur für die Tests – die App selbst braucht keinen Build-Schritt und keine Pakete.",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
